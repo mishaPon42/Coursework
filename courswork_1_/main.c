@@ -1,4 +1,5 @@
-#define _CRT_SECURE_NO_WARNINGS
+п»ї#define _CRT_SECURE_NO_WARNINGS
+#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -38,10 +39,10 @@ void read_data(const char* input, double data[3][MAX_TICKS + 1], int* max_t) {
 
         int id = get_comp_id(code);
         if (id == -1) {
-            printf("Пропущена запись с неизвестным компонентом: %s\n", code);
+            printf("РџСЂРѕРїСѓС‰РµРЅР° Р·Р°РїРёСЃСЊ СЃ РЅРµРёР·РІРµСЃС‚РЅС‹Рј РєРѕРјРїРѕРЅРµРЅС‚РѕРј: %s\n", code);
         }
         else if (*end_t != '\0' || *end_v != '\0' || t < 1 || t > MAX_TICKS || val < 0.0 || val > 100.0) {
-            printf("Пропущена некорректная запись для компонента: %s\n", code);
+            printf("РџСЂРѕРїСѓС‰РµРЅР° РЅРµРєРѕСЂСЂРµРєС‚РЅР°СЏ Р·Р°РїРёСЃСЊ РґР»СЏ РєРѕРјРїРѕРЅРµРЅС‚Р°: %s\n", code);
         }
         else {
             data[id][t] = val;
@@ -67,6 +68,8 @@ int check_control(double q) {
 }
 
 int main(void) {
+    SetConsoleOutputCP(65001);
+    SetConsoleCP(65001);
     double data[3][MAX_TICKS + 1];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j <= MAX_TICKS; j++) {
@@ -77,8 +80,8 @@ int main(void) {
     char input[1024];
     const char* default_test = "IOP,2,53.6,SRV,4,31.6,SRV,3,32.4,DBS,2,46.0,ZZZ,2,76.0,DBS,4,47.0,SRV,2,33.1,IOP,1,55.6,DBS,1,45.5,SRV,5,30.9,DBS,5,52.9,SRV,1,33.9,ZZZ,5,79.0,IOP,5,53.0,IOP,3,57.0,IOP,4,55.0,DBS,3,46.5";
 
-    printf("=== Система контроля облачной инфраструктуры (Вариант 23) ===\n");
-    printf("Введите строку телеметрии (или нажмите Enter для запуска теста):\n> ");
+    printf("=== РЎРёСЃС‚РµРјР° РєРѕРЅС‚СЂРѕР»СЏ РѕР±Р»Р°С‡РЅРѕР№ РёРЅС„СЂР°СЃС‚СЂСѓРєС‚СѓСЂС‹ (Р’Р°СЂРёР°РЅС‚ 23) ===\n");
+    printf("Р’РІРµРґРёС‚Рµ СЃС‚СЂРѕРєСѓ С‚РµР»РµРјРµС‚СЂРёРё (РёР»Рё РЅР°Р¶РјРёС‚Рµ Enter РґР»СЏ Р·Р°РїСѓСЃРєР° С‚РµСЃС‚Р°):\n> ");
 
     if (fgets(input, sizeof(input), stdin) != NULL) {
         input[strcspn(input, "\r\n")] = '\0';
@@ -87,7 +90,7 @@ int main(void) {
         strcpy(input, default_test);
     }
 
-    printf("\n== РЕЗУЛЬТАТЫ ПРОГРАММЫ (КТ1) ==\n");
+    printf("\n== Р Р•Р—РЈР›Р¬РўРђРўР« РџР РћР“Р РђРњРњР« (РљРў1) ==\n");
     int max_t = 0;
     read_data(input, data, &max_t);
     printf("\n");
@@ -111,11 +114,11 @@ int main(void) {
 
         printf("Takt t = %d: ", t);
         for (int c = 0; c < 3; c++) {
-            printf("%s: %s ", names[c], states[c] ? "отклонение" : "норма");
+            printf("%s: %s ", names[c], states[c] ? "РѕС‚РєР»РѕРЅРµРЅРёРµ" : "РЅРѕСЂРјР°");
         }
-        printf("=> Статус: %s\n", incident ? "ФИКСАЦИЯ ИНЦИДЕНТА" : "инцидента нет");
+        printf("=> РЎС‚Р°С‚СѓСЃ: %s\n", incident ? "Р¤РРљРЎРђР¦РРЇ РРќР¦РР”Р•РќРўРђ" : "РёРЅС†РёРґРµРЅС‚Р° РЅРµС‚");
     }
 
-    printf("\nИТОГ: количество инцидентов: %d\n", incidents);
+    printf("\nРРўРћР“: РєРѕР»РёС‡РµСЃС‚РІРѕ РёРЅС†РёРґРµРЅС‚РѕРІ: %d\n", incidents);
     return 0;
 }
