@@ -1,9 +1,9 @@
 ﻿#define _CRT_SECURE_NO_WARNINGS
-#include <windows.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <math.h>
+#include <locale.h>
 
 #define MAX_TICKS 10
 #define K_SHIFT 3
@@ -68,8 +68,8 @@ int check_control(double q) {
 }
 
 int main(void) {
-    SetConsoleOutputCP(65001);
-    SetConsoleCP(65001);
+    setlocale(LC_ALL, "Russian");
+
     double data[3][MAX_TICKS + 1];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j <= MAX_TICKS; j++) {
@@ -112,7 +112,7 @@ int main(void) {
         int incident = (states[0] || states[1] || states[2]) ? 1 : 0;
         if (incident) incidents++;
 
-        printf("Takt t = %d: ", t);
+        printf("Такт t = %d: ", t);
         for (int c = 0; c < 3; c++) {
             printf("%s: %s ", names[c], states[c] ? "отклонение" : "норма");
         }
@@ -122,4 +122,3 @@ int main(void) {
     printf("\nИТОГ: количество инцидентов: %d\n", incidents);
     return 0;
 }
- 
