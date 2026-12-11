@@ -122,3 +122,4 @@ int main(void) {
     printf("\nИТОГ: количество инцидентов: %d\n", incidents);
     return 0;
 }
+ 
