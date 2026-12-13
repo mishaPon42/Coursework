@@ -5,14 +5,11 @@
 #include <math.h>
 #include <locale.h>
 
-#define MAX_TICKS 10
-#define K_SHIFT 3
-#define L_THRESH 1.5
-#define D_DIV 20.0
+#define MAX_TICKS 20
 
 /*
  * Спецификация: get_comp_id
- * Вход: code — строковый код компонента ("DBS", "IOP", "SRV").
+ * Вход: code — строковый идентификатор компонента ("DBS", "IOP", "SRV").
  * Выход: внутренний индекс компонента (0, 1, 2) или -1 при неизвестном коде.
  */
 int get_comp_id(const char* code) {
@@ -24,8 +21,8 @@ int get_comp_id(const char* code) {
 
 /*
  * Спецификация: read_data
- * Вход: input — строка телеметрии; data — матрица значений; max_t — указатель на макс. такт.
- * Выход: заполняет матрицу data валидными значениями X из [0, 100] и обновляет max_t.
+ * Вход: input — строка телеметрии; data — матрица значений; max_t — указатель на максимальный такт.
+ * Выход: заполняет матрицу data корректными значениями X из [0, 100] и обновляет max_t.
  */
 void read_data(const char* input, double data[3][MAX_TICKS + 1], int* max_t) {
     char buf[1024];
@@ -79,21 +76,30 @@ int calc_q(double prev_x, double curr_x, double* q_out) {
 
 /*
  * Спецификация: check_control
- * Вход: q — темп прироста Q[i].
- * Выход: 1 при превышении нормированным отклонением |Q|/D порога L (отклонение), 0 — норма.
+ * Вход: q — темп прироста Q[i]; l_thresh — порог L; d_div — делитель D.
+ * Выход: 1 при превышении |Q|/D порога L (отклонение), 0 — норма (или при D <= 0).
  */
-int check_control(double q) {
-    double z = fabs(q) / D_DIV;
-    return (z > L_THRESH) ? 1 : 0;
+int check_control(double q, double l_thresh, double d_div) {
+    if (d_div <= 0.0) return 0;
+    double z = fabs(q) / d_div;
+    return (z > l_thresh) ? 1 : 0;
 }
 
 /*
- * Спецификация: main
- * Точка входа: настройка локали, ввод телеметрии, расчет показателей и вывод отчета.
+ * Спецификация: check_incident
+ * Вход: states — массив состояний трех компонентов (0 — норма, 1 — отклонение).
+ * Выход: 1 при наличии отклонения хотя бы у одного компонента (S_DBS || S_IOP || S_SRV), иначе 0.
  */
-int main(void) {
-    setlocale(LC_ALL, "Russian");
+int check_incident(const int states[3]) {
+    return (states[0] || states[1] || states[2]) ? 1 : 0;
+}
 
+/*
+ * Спецификация: run_analysis
+ * Вход: input — строка данных; k_shift — сдвиг k; l_thresh — порог L; d_div — делитель D.
+ * Выход: выполняет полный цикл расчета по тактам и выводит таблицу состояний в консоль.
+ */
+void run_analysis(const char* input, int k_shift, double l_thresh, double d_div) {
     double data[3][MAX_TICKS + 1];
     for (int i = 0; i < 3; i++) {
         for (int j = 0; j <= MAX_TICKS; j++) {
@@ -101,20 +107,7 @@ int main(void) {
         }
     }
 
-    char input[1024];
-    const char* default_test = "IOP,2,53.6,SRV,4,31.6,SRV,3,32.4,DBS,2,46.0,ZZZ,2,76.0,DBS,4,47.0,SRV,2,33.1,IOP,1,55.6,DBS,1,45.5,SRV,5,30.9,DBS,5,52.9,SRV,1,33.9,ZZZ,5,79.0,IOP,5,53.0,IOP,3,57.0,IOP,4,55.0,DBS,3,46.5";
-
-    printf("=== Система контроля облачной инфраструктуры (Вариант 23) ===\n");
-    printf("Введите строку телеметрии (или нажмите Enter для запуска теста):\n> ");
-
-    if (fgets(input, sizeof(input), stdin) != NULL) {
-        input[strcspn(input, "\r\n")] = '\0';
-    }
-    if (strlen(input) == 0) {
-        strcpy(input, default_test);
-    }
-
-    printf("\n== РЕЗУЛЬТАТЫ ПРОГРАММЫ (КТ1) ==\n");
+    printf("\n== РЕЗУЛЬТАТЫ АНАЛИЗА (k = %d, L = %.2f, D = %.1f) ==\n", k_shift, l_thresh, d_div);
     int max_t = 0;
     read_data(input, data, &max_t);
     printf("\n");
@@ -125,15 +118,15 @@ int main(void) {
     for (int t = 1; t <= max_t; t++) {
         int states[3] = { 0, 0, 0 };
         for (int c = 0; c < 3; c++) {
-            if (t > K_SHIFT && data[c][t] >= 0.0 && data[c][t - K_SHIFT] >= 0.0) {
+            if (t > k_shift && data[c][t] >= 0.0 && data[c][t - k_shift] >= 0.0) {
                 double q = 0.0;
-                if (calc_q(data[c][t - K_SHIFT], data[c][t], &q)) {
-                    states[c] = check_control(q);
+                if (calc_q(data[c][t - k_shift], data[c][t], &q)) {
+                    states[c] = check_control(q, l_thresh, d_div);
                 }
             }
         }
 
-        int incident = (states[0] || states[1] || states[2]) ? 1 : 0;
+        int incident = check_incident(states);
         if (incident) incidents++;
 
         printf("Такт t = %d: ", t);
@@ -143,6 +136,89 @@ int main(void) {
         printf("=> Статус: %s\n", incident ? "ФИКСАЦИЯ ИНЦИДЕНТА" : "инцидента нет");
     }
 
-    printf("\nИТОГ: количество инцидентов: %d\n", incidents);
+    printf("\nИТОГ: количество инцидентов: %d\n\n", incidents);
+}
+
+/*
+ * Спецификация: main
+ * Точка входа программы: настройка русской локали и интерактивное меню управления режимами.
+ */
+int main(void) {
+    setlocale(LC_ALL, "Russian");
+
+    int k_shift = 3;
+    double l_thresh = 1.5;
+    double d_div = 20.0;
+    const char* default_test = "IOP,2,53.6,SRV,4,31.6,SRV,3,32.4,DBS,2,46.0,ZZZ,2,76.0,DBS,4,47.0,SRV,2,33.1,IOP,1,55.6,DBS,1,45.5,SRV,5,30.9,DBS,5,52.9,SRV,1,33.9,ZZZ,5,79.0,IOP,5,53.0,IOP,3,57.0,IOP,4,55.0,DBS,3,46.5";
+
+    int choice = 0;
+    char input[1024];
+
+    while (1) {
+        printf("=== Система контроля облачной инфраструктуры (Вариант 23) ===\n");
+        printf("Текущие параметры: сдвиг k = %d, порог L = %.2f, делитель D = %.1f\n", k_shift, l_thresh, d_div);
+        printf("1. Запустить анализ на тестовом наборе\n");
+        printf("2. Ввести свою строку телеметрии\n");
+        printf("3. Настроить параметры режима (k, L, D)\n");
+        printf("0. Выход\n");
+        printf("Выберите пункт меню: ");
+
+        if (scanf("%d", &choice) != 1) {
+            while (getchar() != '\n');
+            printf("Ошибка ввода. Повторите попытку.\n\n");
+            continue;
+        }
+        while (getchar() != '\n');
+
+        if (choice == 0) {
+            break;
+        }
+        else if (choice == 1) {
+            run_analysis(default_test, k_shift, l_thresh, d_div);
+        }
+        else if (choice == 2) {
+            printf("Введите строку телеметрии:\n> ");
+            if (fgets(input, sizeof(input), stdin) != NULL) {
+                input[strcspn(input, "\r\n")] = '\0';
+                run_analysis(input, k_shift, l_thresh, d_div);
+            }
+        }
+        else if (choice == 3) {
+            printf("Введите новый сдвиг k (от 1 до 10): ");
+            int new_k;
+            if (scanf("%d", &new_k) == 1 && new_k >= 1 && new_k <= 10) {
+                k_shift = new_k;
+            }
+            else {
+                printf("Некорректное значение k.\n");
+            }
+            while (getchar() != '\n');
+
+            printf("Введите новый порог L (> 0): ");
+            double new_l;
+            if (scanf("%lf", &new_l) == 1 && new_l > 0.0) {
+                l_thresh = new_l;
+            }
+            else {
+                printf("Некорректное значение L.\n");
+            }
+            while (getchar() != '\n');
+
+            printf("Введите новый делитель D (> 0): ");
+            double new_d;
+            if (scanf("%lf", &new_d) == 1 && new_d > 0.0) {
+                d_div = new_d;
+            }
+            else {
+                printf("Некорректное значение D.\n");
+            }
+            while (getchar() != '\n');
+            printf("Параметры обновлены.\n\n");
+        }
+        else {
+            printf("Неизвестный пункт меню.\n\n");
+        }
+    }
+
     return 0;
 }
