@@ -7,11 +7,6 @@
 
 #define MAX_TICKS 20
 
-/*
- * Спецификация: get_comp_id
- * Вход: code — строковый идентификатор компонента ("DBS", "IOP", "SRV").
- * Выход: внутренний индекс компонента (0, 1, 2) или -1 при неизвестном коде.
- */
 int get_comp_id(const char* code) {
     if (strcmp(code, "DBS") == 0) return 0;
     if (strcmp(code, "IOP") == 0) return 1;
@@ -19,11 +14,6 @@ int get_comp_id(const char* code) {
     return -1;
 }
 
-/*
- * Спецификация: read_data
- * Вход: input — строка телеметрии; data — матрица значений; max_t — указатель на максимальный такт.
- * Выход: заполняет матрицу data корректными значениями X из [0, 100] и обновляет max_t.
- */
 void read_data(const char* input, double data[3][MAX_TICKS + 1], int* max_t) {
     char buf[1024];
     strncpy(buf, input, sizeof(buf) - 1);
@@ -61,11 +51,6 @@ void read_data(const char* input, double data[3][MAX_TICKS + 1], int* max_t) {
     }
 }
 
-/*
- * Спецификация: calc_q
- * Вход: prev_x — значение X[i-k]; curr_x — значение X[i]; q_out — указатель на результат Q.
- * Выход: 1 при успешном расчете Q, 0 при недопустимом делении (prev_x <= 0).
- */
 int calc_q(double prev_x, double curr_x, double* q_out) {
     if (prev_x <= 0.0) {
         return 0;
@@ -74,31 +59,16 @@ int calc_q(double prev_x, double curr_x, double* q_out) {
     return 1;
 }
 
-/*
- * Спецификация: check_control
- * Вход: q — темп прироста Q[i]; l_thresh — порог L; d_div — делитель D.
- * Выход: 1 при превышении |Q|/D порога L (отклонение), 0 — норма (или при D <= 0).
- */
 int check_control(double q, double l_thresh, double d_div) {
     if (d_div <= 0.0) return 0;
     double z = fabs(q) / d_div;
     return (z > l_thresh) ? 1 : 0;
 }
 
-/*
- * Спецификация: check_incident
- * Вход: states — массив состояний трех компонентов (0 — норма, 1 — отклонение).
- * Выход: 1 при наличии отклонения хотя бы у одного компонента (S_DBS || S_IOP || S_SRV), иначе 0.
- */
 int check_incident(const int states[3]) {
     return (states[0] || states[1] || states[2]) ? 1 : 0;
 }
 
-/*
- * Спецификация: run_analysis
- * Вход: input — строка данных; k_shift — сдвиг k; l_thresh — порог L; d_div — делитель D.
- * Выход: выполняет полный цикл расчета по тактам и выводит таблицу состояний в консоль.
- */
 void run_analysis(const char* input, int k_shift, double l_thresh, double d_div) {
     double data[3][MAX_TICKS + 1];
     for (int i = 0; i < 3; i++) {
@@ -139,12 +109,9 @@ void run_analysis(const char* input, int k_shift, double l_thresh, double d_div)
     printf("\nИТОГ: количество инцидентов: %d\n\n", incidents);
 }
 
-/*
- * Спецификация: main
- * Точка входа программы: настройка русской локали и интерактивное меню управления режимами.
- */
 int main(void) {
     setlocale(LC_ALL, "Russian");
+    setlocale(LC_NUMERIC, "C");
 
     int k_shift = 3;
     double l_thresh = 1.5;
